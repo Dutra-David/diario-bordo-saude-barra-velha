@@ -51,10 +51,6 @@ export const Registrations: React.FC<RegistrationsProps> = ({
   const [driverSignature, setDriverSignature] = useState<string | undefined>(undefined);
   const [showSignaturePad, setShowSignaturePad] = useState(false);
 
-  const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
-  const [vehiclePlateInput, setVehiclePlateInput] = useState('');
-  const [vehicleModelInput, setVehicleModelInput] = useState('');
-
   const [editingCity, setEditingCity] = useState<City | null>(null);
   const [cityNameInput, setCityNameInput] = useState('');
 
@@ -88,6 +84,12 @@ export const Registrations: React.FC<RegistrationsProps> = ({
   };
 
   // VEÍCULOS
+  const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
+  const [vehiclePlateInput, setVehiclePlateInput] = useState('');
+  const [vehicleModelInput, setVehicleModelInput] = useState('');
+  const [lastServiceKmInput, setLastServiceKmInput] = useState('');
+  const [serviceIntervalKmInput, setServiceIntervalKmInput] = useState('10000');
+
   const handleSaveVehicle = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!vehiclePlateInput.trim() || !vehicleModelInput.trim()) return;
@@ -95,12 +97,16 @@ export const Registrations: React.FC<RegistrationsProps> = ({
       id: editingVehicle?.id || `veh_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
       plate: vehiclePlateInput.trim().toUpperCase(),
       model: vehicleModelInput.trim(),
+      lastServiceKm: lastServiceKmInput ? Number(lastServiceKmInput) : undefined,
+      serviceIntervalKm: serviceIntervalKmInput ? Number(serviceIntervalKmInput) : 10000,
       createdAt: editingVehicle?.createdAt || Date.now(),
     };
     await saveVehicle(vehicle);
     setEditingVehicle(null);
     setVehiclePlateInput('');
     setVehicleModelInput('');
+    setLastServiceKmInput('');
+    setServiceIntervalKmInput('10000');
     await onRefreshData();
   };
 
@@ -383,9 +389,38 @@ export const Registrations: React.FC<RegistrationsProps> = ({
                 />
               </div>
 
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <div>
+                  <label className="text-[10px] font-bold text-slate-600 uppercase block mb-1">
+                    Última Revisão / Óleo (KM)
+                  </label>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    placeholder="Ex: 45000"
+                    value={lastServiceKmInput}
+                    onChange={(e) => setLastServiceKmInput(e.target.value)}
+                    className="h-11 px-3 text-xs font-mono border-2 border-slate-300 rounded-xl focus:border-blue-700 focus:outline-hidden w-full"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold text-slate-600 uppercase block mb-1">
+                    Intervalo (KM)
+                  </label>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    placeholder="Ex: 10000"
+                    value={serviceIntervalKmInput}
+                    onChange={(e) => setServiceIntervalKmInput(e.target.value)}
+                    className="h-11 px-3 text-xs font-mono border-2 border-slate-300 rounded-xl focus:border-blue-700 focus:outline-hidden w-full"
+                  />
+                </div>
+              </div>
+
               <button
                 type="submit"
-                className="w-full h-12 bg-blue-900 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1 shadow-xs active:bg-blue-800"
+                className="w-full h-12 bg-blue-900 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1 shadow-xs active:bg-blue-800 mt-1"
               >
                 <Plus className="w-4 h-4" />
                 <span>{editingVehicle ? 'Salvar Alterações' : 'Cadastrar Veículo'}</span>
@@ -405,7 +440,12 @@ export const Registrations: React.FC<RegistrationsProps> = ({
                       <span className="text-sm font-black font-mono text-blue-900 block leading-tight">
                         {veh.plate}
                       </span>
-                      <span className="text-xs text-slate-600">{veh.model}</span>
+                      <span className="text-xs text-slate-600 block">{veh.model}</span>
+                      {veh.lastServiceKm !== undefined && (
+                        <span className="text-[10px] text-slate-500 block mt-0.5">
+                          🔧 Última revisão: {veh.lastServiceKm.toLocaleString('pt-BR')} km (A cada {veh.serviceIntervalKm || 10000} km)
+                        </span>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-1">
@@ -415,6 +455,8 @@ export const Registrations: React.FC<RegistrationsProps> = ({
                           setEditingVehicle(veh);
                           setVehiclePlateInput(veh.plate);
                           setVehicleModelInput(veh.model);
+                          setLastServiceKmInput(veh.lastServiceKm ? String(veh.lastServiceKm) : '');
+                          setServiceIntervalKmInput(veh.serviceIntervalKm ? String(veh.serviceIntervalKm) : '10000');
                         }}
                         className="p-2 text-slate-400 hover:text-blue-900 rounded-lg active:bg-slate-100"
                       >

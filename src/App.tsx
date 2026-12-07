@@ -194,6 +194,7 @@ function AppContent() {
         {activeTab === 'trips' && (
           <TripsList
             trips={trips}
+            vehicles={vehicles}
             onNewTrip={handleNewTrip}
             onEditTrip={handleEditTrip}
             onDeleteTrip={handleDeleteTrip}

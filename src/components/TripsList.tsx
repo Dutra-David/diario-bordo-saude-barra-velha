@@ -16,11 +16,13 @@ import {
   UserX,
   FileImage,
 } from 'lucide-react';
-import type { Trip } from '../types';
+import type { Trip, Vehicle } from '../types';
 import { APP_VERSION, APP_VERSION_DATE } from '../types';
+import { FleetMaintenanceAlerts } from './FleetMaintenanceAlerts';
 
 interface TripsListProps {
   trips: Trip[];
+  vehicles: Vehicle[];
   onNewTrip: () => void;
   onEditTrip: (trip: Trip) => void;
   onDeleteTrip: (tripId: string) => void;
@@ -28,6 +30,7 @@ interface TripsListProps {
 
 export const TripsList: React.FC<TripsListProps> = ({
   trips,
+  vehicles,
   onNewTrip,
   onEditTrip,
   onDeleteTrip,
@@ -105,6 +108,9 @@ export const TripsList: React.FC<TripsListProps> = ({
             </button>
           )}
         </div>
+
+        {/* Alertas de Manutenção da Frota */}
+        <FleetMaintenanceAlerts vehicles={vehicles} trips={trips} />
 
         {/* Lista de Viagens */}
         {filteredTrips.length === 0 ? (
