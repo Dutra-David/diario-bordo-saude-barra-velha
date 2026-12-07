@@ -16,13 +16,17 @@ import {
   UserX,
   FileImage,
 } from 'lucide-react';
-import type { Trip, Vehicle } from '../types';
+import type { Trip, Vehicle, AppSettings } from '../types';
 import { APP_VERSION, APP_VERSION_DATE } from '../types';
 import { FleetMaintenanceAlerts } from './FleetMaintenanceAlerts';
+import { MonthlyClosingBanner } from './MonthlyClosingBanner';
 
 interface TripsListProps {
   trips: Trip[];
   vehicles: Vehicle[];
+  settings: AppSettings;
+  onRefreshData: () => Promise<void>;
+  onClearMonthTrips: (monthKey: string) => Promise<void>;
   onNewTrip: () => void;
   onEditTrip: (trip: Trip) => void;
   onDeleteTrip: (tripId: string) => void;
@@ -31,6 +35,9 @@ interface TripsListProps {
 export const TripsList: React.FC<TripsListProps> = ({
   trips,
   vehicles,
+  settings,
+  onRefreshData,
+  onClearMonthTrips,
   onNewTrip,
   onEditTrip,
   onDeleteTrip,
@@ -57,6 +64,14 @@ export const TripsList: React.FC<TripsListProps> = ({
   return (
     <div className="min-h-screen bg-slate-100 pb-28 pt-2">
       <div className="max-w-md mx-auto px-3 space-y-3">
+        {/* Banner de Fechamento de Mês Pendente */}
+        <MonthlyClosingBanner
+          trips={trips}
+          settings={settings}
+          onRefreshData={onRefreshData}
+          onClearMonthTrips={onClearMonthTrips}
+        />
+
         {/* Cartão de Ação Rápida no Topo */}
         <div className="bg-gradient-to-r from-blue-900 to-blue-800 text-white p-4 rounded-2xl shadow-md">
           <div className="flex items-center justify-between">

@@ -4,7 +4,7 @@ import { APP_VERSION, APP_VERSION_DATE } from '../types';
 import { z } from 'zod';
 
 const DB_NAME = 'diario_bordo_saude_bv';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 
 let dbPromise: Promise<IDBPDatabase> | null = null;
 
@@ -93,6 +93,9 @@ export async function getDB(): Promise<IDBPDatabase> {
         }
         if (!db.objectStoreNames.contains('schema_version')) {
           db.createObjectStore('schema_version', { keyPath: 'version' });
+        }
+        if (!db.objectStoreNames.contains('closed_months')) {
+          db.createObjectStore('closed_months', { keyPath: 'monthKey' });
         }
       },
     });

@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.15.16';
+export const APP_VERSION = '1.15.17';
 export const APP_VERSION_DATE = '2026-03-31';
 
 export type FuelLevel = 'Vazio' | '1/4' | '1/2' | '3/4' | 'Cheio';

@@ -149,6 +149,18 @@ function AppContent() {
     });
   };
 
+  const handleClearMonthTrips = async (monthKey: string) => {
+    await appLog.trackAsync('clearMonthTrips', async () => {
+      const allTrips = await getTrips();
+      for (const t of allTrips) {
+        if (t.departureDate.includes(monthKey.split('-').reverse().join('/')) || t.departureDate.startsWith(monthKey)) {
+          await deleteTrip(t.id);
+        }
+      }
+      await loadAllData();
+    }, { monthKey });
+  };
+
   if (isLoading) {
     return (
       <div className="min-h-screen bg-slate-100 flex flex-col items-center justify-center p-4">
@@ -195,6 +207,9 @@ function AppContent() {
           <TripsList
             trips={trips}
             vehicles={vehicles}
+            settings={settings}
+            onRefreshData={loadAllData}
+            onClearMonthTrips={handleClearMonthTrips}
             onNewTrip={handleNewTrip}
             onEditTrip={handleEditTrip}
             onDeleteTrip={handleDeleteTrip}
