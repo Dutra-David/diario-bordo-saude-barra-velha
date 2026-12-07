@@ -24,6 +24,7 @@ import { TripsList } from './components/TripsList';
 import { Loader2 } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { PWAUpdateToast } from './components/PWAUpdateToast';
+import { AppUpdateBanner } from './components/AppUpdateBanner';
 import { logger, createComponentLogger } from './utils/logger';
 
 // Logger do App
@@ -186,6 +187,7 @@ function AppContent() {
 
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col">
+      <AppUpdateBanner />
       <Header />
 
       <main className="flex-1">
