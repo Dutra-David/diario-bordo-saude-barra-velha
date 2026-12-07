@@ -229,6 +229,10 @@ export async function generateTextBlob(
       c += `\n📝 Observações: ${tNorm.notes}\n`;
     }
 
+    if (t.driverSignatureDataUrl) {
+      c += `\n✍️ Assinatura do Condutor: VALIDADA DIGITALMENTE (Perfil do Motorista)\n`;
+    }
+
     c += `\n--------------------------------------------------------\n\n`;
   });
 

@@ -21,6 +21,7 @@ import {
   UserX,
   FileImage,
   Zap,
+  Sparkles,
 } from 'lucide-react';
 import type {
   Trip,
@@ -35,6 +36,7 @@ import type {
   ExtraServices,
 } from '../types';
 import { FUEL_LEVELS, APP_VERSION } from '../types';
+import { getDriverSmartContext, type DriverSmartContext } from '../services/driverProfileService';
 import { compressImageFile, validateImageFile, checkStorageQuota, canAddPhotoToTrip, MAX_PHOTOS_PER_TRIP, formatBytes, QuotaInfo } from '../utils/imageUtils';
 import { maskDate, maskTime, getTodayFormatted, getNowTimeFormatted } from '../utils/formatters';
 import { QuickAddModal } from './QuickAddModal';
@@ -164,6 +166,34 @@ export const TripForm: React.FC<TripFormProps> = ({
       ? String(initialTrip.kmDriven)
       : ''
   );
+
+  // Perfil Inteligente & Autopreenchimento Não-Bloqueante
+  const [smartContext, setSmartContext] = useState<DriverSmartContext | null>(null);
+
+  useEffect(() => {
+    if (!initialTrip && (driverId || vehicleId)) {
+      getDriverSmartContext(driverId, vehicleId).then((ctx) => {
+        setSmartContext(ctx);
+        if (ctx.suggestedVehicleId && !vehicleId) {
+          setVehicleId(ctx.suggestedVehicleId);
+        }
+        if (!initialKm && ctx.lastKmForVehicle !== null && ctx.lastKmForVehicle !== undefined) {
+          setInitialKm(String(ctx.lastKmForVehicle));
+        }
+      });
+    }
+  }, [driverId, vehicleId, initialTrip]);
+
+  const handleRepeatLastRoute = () => {
+    if (!smartContext?.lastTripForDriver) return;
+    const last = smartContext.lastTripForDriver;
+    if (last.driverId && !driverId) setDriverId(last.driverId);
+    if (last.vehicleId && !vehicleId) setVehicleId(last.vehicleId);
+    if (last.stops && last.stops.length > 0) {
+      setStops(last.stops.map((s, idx) => ({ ...s, id: `stop_repeat_${Date.now()}_${idx}` })));
+    }
+    if (last.originCity) setOriginCity(last.originCity);
+  };
 
   // Estado para modais rápidos
   const [quickAddType, setQuickAddType] = useState<'driver' | 'vehicle' | 'city' | 'institution' | null>(null);
@@ -512,6 +542,7 @@ export const TripForm: React.FC<TripFormProps> = ({
           : undefined,
 
       version: APP_VERSION,
+      driverSignatureDataUrl: currentDriver?.signatureDataUrl || smartContext?.driverSignatureDataUrl,
       createdAt: initialTrip?.createdAt || Date.now(),
       updatedAt: Date.now(),
     };
@@ -560,6 +591,32 @@ export const TripForm: React.FC<TripFormProps> = ({
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Banner de Sugestão Inteligente (Apenas em Novas Viagens) */}
+          {!initialTrip && smartContext?.lastTripForDriver && (
+            <div className="bg-gradient-to-r from-blue-900 to-indigo-900 text-white p-3 rounded-2xl shadow-xs border border-blue-800 flex items-center justify-between animate-in fade-in">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-amber-400 text-blue-950 flex items-center justify-center font-black shrink-0">
+                  <Sparkles className="w-4 h-4 text-blue-950" />
+                </div>
+                <div>
+                  <span className="text-xs font-bold block leading-tight">
+                    Repetir última rota de {smartContext.lastTripForDriver.driverName}?
+                  </span>
+                  <span className="text-[10px] text-blue-200 block">
+                    {smartContext.lastTripForDriver.stops.map((s) => s.cityName).join(' ➔ ') || 'Itinerário recente'}
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleRepeatLastRoute}
+                className="py-1.5 px-3 bg-amber-400 hover:bg-amber-300 text-blue-950 rounded-xl text-xs font-black shadow-xs active:scale-95 transition shrink-0"
+              >
+                Carregar
+              </button>
+            </div>
+          )}
+
           {/* SEÇÃO 1: SAÍDA DE BARRA VELHA */}
           <div className="bg-white rounded-2xl p-4 shadow-xs border border-slate-200 space-y-4">
             <div className="flex items-center gap-2 border-b border-slate-100 pb-2 text-blue-900 font-bold text-sm uppercase tracking-wide">
@@ -720,6 +777,23 @@ export const TripForm: React.FC<TripFormProps> = ({
                 onChange={(e) => setInitialKm(e.target.value)}
                 className="w-full h-12 px-3 text-base font-bold font-mono border-2 border-slate-300 rounded-xl focus:border-blue-800 focus:outline-hidden bg-white text-slate-900"
               />
+              {!initialTrip && smartContext?.lastKmForVehicle !== null && smartContext?.lastKmForVehicle !== undefined && (
+                <div className="flex items-center justify-between mt-1.5 px-1">
+                  <span className="text-[10px] font-bold text-emerald-700 flex items-center gap-1">
+                    <Sparkles className="w-3 h-3 text-emerald-600" />
+                    Sugerido da última viagem: {smartContext.lastKmForVehicle.toLocaleString('pt-BR')} km
+                  </span>
+                  {initialKm !== String(smartContext.lastKmForVehicle) && (
+                    <button
+                      type="button"
+                      onClick={() => setInitialKm(String(smartContext.lastKmForVehicle))}
+                      className="text-[10px] font-black text-blue-800 bg-blue-50 hover:bg-blue-100 px-2 py-0.5 rounded-md transition"
+                    >
+                      Usar Sugestão
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Nível do Tanque de Saída */}
@@ -1446,6 +1520,36 @@ export const TripForm: React.FC<TripFormProps> = ({
               </div>
             </div>
           </div>
+
+          {/* SEÇÃO 7: ASSINATURA DIGITAL DO CONDUTOR */}
+          {(() => {
+            const sig = drivers.find((d) => d.id === driverId)?.signatureDataUrl;
+            if (!sig) return null;
+            return (
+              <div className="bg-white rounded-2xl p-4 shadow-xs border border-slate-200 space-y-2">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                  <div className="flex items-center gap-2 text-blue-900 font-bold text-sm uppercase tracking-wide">
+                    <span className="w-6 h-6 rounded-full bg-blue-100 text-blue-800 flex items-center justify-center text-xs font-black">
+                      7
+                    </span>
+                    <span>Assinatura Digital</span>
+                  </div>
+                  <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full flex items-center gap-1">
+                    <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Validada
+                  </span>
+                </div>
+                <div className="flex items-center gap-3 p-2 bg-slate-50 rounded-xl border border-slate-200">
+                  <img src={sig} alt="Assinatura do motorista" className="h-12 w-auto object-contain bg-white rounded border border-slate-200 p-1" />
+                  <div className="text-[11px] text-slate-600 leading-tight">
+                    <span className="font-bold text-slate-800 block">
+                      {drivers.find((d) => d.id === driverId)?.name}
+                    </span>
+                    <span>Assinatura do perfil vinculada a este registro.</span>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* BOTÕES DE AÇÃO FIXOS NA BASE */}
           <div className="fixed bottom-0 left-0 right-0 p-3 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-xl z-40">

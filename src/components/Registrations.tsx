@@ -11,8 +11,10 @@ import {
   MapPin,
   ChevronRight,
   AlertCircle,
+  PenTool,
 } from 'lucide-react';
 import type { Driver, Vehicle, City, Institution } from '../types';
+import { SignaturePad } from './SignaturePad';
 import {
   saveDriver,
   deleteDriver,
@@ -46,6 +48,8 @@ export const Registrations: React.FC<RegistrationsProps> = ({
   // Estados de edição / criação
   const [editingDriver, setEditingDriver] = useState<Driver | null>(null);
   const [driverNameInput, setDriverNameInput] = useState('');
+  const [driverSignature, setDriverSignature] = useState<string | undefined>(undefined);
+  const [showSignaturePad, setShowSignaturePad] = useState(false);
 
   const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
   const [vehiclePlateInput, setVehiclePlateInput] = useState('');
@@ -65,11 +69,14 @@ export const Registrations: React.FC<RegistrationsProps> = ({
     const driver: Driver = {
       id: editingDriver?.id || `drv_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
       name: driverNameInput.trim(),
+      signatureDataUrl: driverSignature || editingDriver?.signatureDataUrl,
       createdAt: editingDriver?.createdAt || Date.now(),
     };
     await saveDriver(driver);
     setEditingDriver(null);
     setDriverNameInput('');
+    setDriverSignature(undefined);
+    setShowSignaturePad(false);
     await onRefreshData();
   };
 
@@ -247,6 +254,35 @@ export const Registrations: React.FC<RegistrationsProps> = ({
                   <span>{editingDriver ? 'Salvar' : 'Adicionar'}</span>
                 </button>
               </div>
+
+              {/* Botão para incluir Assinatura Digital */}
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowSignaturePad(!showSignaturePad)}
+                  className="text-xs text-blue-900 font-bold flex items-center gap-1.5 p-2 rounded-xl bg-blue-50 hover:bg-blue-100 transition border border-blue-200"
+                >
+                  <PenTool className="w-3.5 h-3.5 text-blue-700" />
+                  <span>
+                    {driverSignature || editingDriver?.signatureDataUrl
+                      ? '✍️ Assinatura Digital Cadastrada (Clique para alterar)'
+                      : '+ Opcional: Cadastrar Assinatura Digital'}
+                  </span>
+                </button>
+
+                {showSignaturePad && (
+                  <div className="mt-2 animate-in fade-in">
+                    <SignaturePad
+                      initialSignature={driverSignature || editingDriver?.signatureDataUrl}
+                      onSave={(sig) => {
+                        setDriverSignature(sig);
+                        setShowSignaturePad(false);
+                      }}
+                      onCancel={() => setShowSignaturePad(false)}
+                    />
+                  </div>
+                )}
+              </div>
             </form>
 
             {/* Lista de Motoristas */}
@@ -260,10 +296,17 @@ export const Registrations: React.FC<RegistrationsProps> = ({
                 drivers.map((drv) => (
                   <div key={drv.id} className="py-2.5 px-2 flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-900 font-bold flex items-center justify-center text-xs">
+                      <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-900 font-bold flex items-center justify-center text-xs shrink-0">
                         {drv.name.charAt(0).toUpperCase()}
                       </div>
-                      <span className="text-sm font-semibold text-slate-900">{drv.name}</span>
+                      <div className="flex flex-col">
+                        <span className="text-sm font-semibold text-slate-900">{drv.name}</span>
+                        {drv.signatureDataUrl && (
+                          <span className="text-[10px] text-emerald-700 font-bold flex items-center gap-1">
+                            <Check className="w-3 h-3" /> Assinatura Digital Cadastrada
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     <div className="flex items-center gap-1">
@@ -272,6 +315,7 @@ export const Registrations: React.FC<RegistrationsProps> = ({
                         onClick={() => {
                           setEditingDriver(drv);
                           setDriverNameInput(drv.name);
+                          setDriverSignature(drv.signatureDataUrl);
                         }}
                         className="p-2 text-slate-400 hover:text-blue-900 rounded-lg active:bg-slate-100"
                         title="Editar"

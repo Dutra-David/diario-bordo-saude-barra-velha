@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.15.14';
+export const APP_VERSION = '1.15.15';
 export const APP_VERSION_DATE = '2026-03-31';
 
 export type FuelLevel = 'Vazio' | '1/4' | '1/2' | '3/4' | 'Cheio';
@@ -9,6 +9,9 @@ export interface Driver {
   id: string;
   name: string;
   createdAt: number;
+  signatureDataUrl?: string;
+  pinCode?: string;
+  preferredVehicleId?: string;
 }
 
 export interface Vehicle {
@@ -96,6 +99,7 @@ export interface Trip {
   kmDriven?: number | null;
 
   version?: string; // 'v1' | 'v2'
+  driverSignatureDataUrl?: string;
   createdAt: number;
   updatedAt: number;
 }
