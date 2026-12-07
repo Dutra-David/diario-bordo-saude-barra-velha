@@ -1,0 +1,6 @@
+{
+  "name": "Diário de Bordo - Saúde Barra Velha",
+  "description": "Diário de bordo digital offline para transporte sanitário em Barra Velha (SC), com vistorias, controle de viagens, relatórios mensais em PDF/Excel e backup.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

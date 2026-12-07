@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Diário Saúde BV</string>
+    <string name="title_activity_main">Diário Saúde BV</string>
+    <string name="package_name">com.barrassaude.diario</string>
+    <string name="custom_url_scheme">com.barrassaude.diario</string>
+</resources>

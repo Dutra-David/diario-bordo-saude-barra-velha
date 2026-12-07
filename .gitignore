@@ -1,0 +1,30 @@
+# Node / Dependencies
+node_modules/
+.pnpm-store/
+
+# Builds & Outputs
+dist/
+build/
+coverage/
+*.log
+.env*
+!.env.example
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Android / Gradle Build Artefacts
+android/.gradle/
+android/app/build/
+android/build/
+android/capacitor-cordova-android-plugins/build/
+android/local.properties
+android/app/libs/
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+
+# Keep APKs if intended
+!Diario_Saude_BV_v1.15.13.apk

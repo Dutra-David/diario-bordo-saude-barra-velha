@@ -1,0 +1,352 @@
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
+
+/**
+ * Worker para geração de PDFs em background para evitar travamento da UI (Main Thread OOM)
+ * Este arquivo é executado em um contexto de Web Worker.
+ */
+
+// Tipagens simplificadas para o Worker
+interface Trip {
+  departureDate: string;
+  departureTime?: string;
+  driverName: string;
+  vehicleModel: string;
+  vehiclePlate: string;
+  initialKm: number | null;
+  finalKm: number | null;
+  kmDriven?: number;
+  initialFuel?: string;
+  finalFuel?: string;
+  stops: any[];
+  patientAttendance?: { attended: boolean; description?: string; photos?: string[] };
+  extraServices?: { hasExtraService: boolean; description?: string };
+  returnTime?: string;
+  notes?: string;
+  patient?: string;
+  purpose?: string;
+  damageCheck?: { hasDamage: boolean; description?: string; photos?: string[] };
+}
+
+interface OvertimeRecord {
+  date: string;
+  type: 'work' | 'folga';
+  destination?: string;
+  vehiclePlate?: string;
+  vehicleModel?: string;
+  startTime?: string;
+  endTime?: string;
+  kmDriven?: number;
+  nightHours?: number;
+  overtimeHours?: number;
+  bankHours?: number;
+  hoursDebited?: number;
+  reason?: string;
+  notes?: string;
+}
+
+const APP_VERSION = '6.0.0'; // Sincronizado com types.ts
+const APP_VERSION_DATE = '2026-10-20';
+
+const detectImageFormat = (dataUrl: string): 'PNG' | 'JPEG' | 'WEBP' => {
+  if (typeof dataUrl === 'string') {
+    if (dataUrl.startsWith('data:image/png')) return 'PNG';
+    if (dataUrl.startsWith('data:image/webp')) return 'WEBP';
+    if (dataUrl.startsWith('data:image/jpeg') || dataUrl.startsWith('data:image/jpg')) return 'JPEG';
+  }
+  return 'JPEG';
+};
+
+async function generateTripsPdf(trips: Trip[], monthLabel: string, includePatient: boolean) {
+  const sortedTrips = [...trips].sort((a, b) => {
+    if (a.departureDate !== b.departureDate) return a.departureDate.localeCompare(b.departureDate);
+    return (a.departureTime || '').localeCompare(b.departureTime || '');
+  });
+
+  const totalKm = sortedTrips.reduce((acc, t) => {
+    const km = t.kmDriven ?? (t.finalKm !== null && t.initialKm !== null ? Math.max(0, t.finalKm - t.initialKm) : 0);
+    return acc + (Number(km) || 0);
+  }, 0);
+
+  const tripsWithDamage = sortedTrips.filter(t => t.damageCheck?.hasDamage && (t.damageCheck.photos?.length || t.damageCheck.description));
+  const tripsWithMissedPatient = sortedTrips.filter(t => t.patientAttendance && !t.patientAttendance.attended);
+
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+
+  // Cabeçalho
+  doc.setFillColor(30, 58, 138);
+  doc.rect(0, 0, pageWidth, 22, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(13);
+  doc.setFont('helvetica', 'bold');
+  doc.text('MUNICÍPIO DE BARRA VELHA - SANTA CATARINA', pageWidth / 2, 7, { align: 'center' });
+  doc.setFontSize(9);
+  doc.setFont('helvetica', 'normal');
+  doc.text('SECRETARIA MUNICIPAL DE SAÚDE | TRANSPORTE SANITÁRIO', pageWidth / 2, 12, { align: 'center' });
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'bold');
+  doc.text(`DIÁRIO DE BORDO (${APP_VERSION}) - RELATÓRIO MENSAL: ${monthLabel.toUpperCase()}`, pageWidth / 2, 18, { align: 'center' });
+
+  // Resumo
+  doc.setTextColor(15, 23, 42);
+  doc.setFillColor(241, 245, 249);
+  doc.rect(10, 25, pageWidth - 20, 11, 'F');
+  doc.setDrawColor(203, 213, 225);
+  doc.rect(10, 25, pageWidth - 20, 11, 'S');
+  doc.setFontSize(8.5);
+  doc.setFont('helvetica', 'normal');
+  const summaryText = `Total Viagens: ${sortedTrips.length}   |   KM Total: ${totalKm} km   |   Avarias: ${tripsWithDamage.length}   |   Pacientes Ausentes: ${tripsWithMissedPatient.length}   |   Versão: ${APP_VERSION} (${APP_VERSION_DATE})   |   Emissão: ${new Date().toLocaleDateString('pt-BR')}`;
+  doc.text(summaryText, 14, 32);
+
+  const headers = ['Data', 'Motorista', 'Veículo', 'Saída\\n(Hora/KM)', 'Paradas / Destinos', 'Comparecimento / Serviços Extras', 'Retorno\\n(Hora/KM)', 'KM\\nRod.', 'Tanque\\n(Sai/Ret)', 'Vistoria Avaria'];
+  if (includePatient) headers.push('Paciente / Finalidade');
+  headers.push('Obs.');
+
+  const tableBody = sortedTrips.map(t => {
+    const kmRodados = t.kmDriven !== undefined && t.kmDriven !== null ? `${t.kmDriven}` : t.finalKm !== null && t.initialKm !== null ? `${Math.max(0, t.finalKm - t.initialKm)}` : '-';
+    const paradasText = t.stops && t.stops.length > 0 ? t.stops.map((s, i) => `${i + 1}. ${s.cityName}: ${s.institutionName}`).join('\\n') : 'Sem paradas';
+    const saidaText = `${t.departureTime || '--:--'}\\n${t.initialKm !== null ? `${t.initialKm} km` : '-'}`;
+    const retornoText = `${t.returnTime || '--:--'}\\n${t.finalKm !== null ? `${t.finalKm} km` : '-'}`;
+    const tanqueText = `${t.initialFuel || '-'}\\n${t.finalFuel || '-'}`;
+    const avariaText = t.damageCheck?.hasDamage ? `AVARIA:\\n${t.damageCheck.description || 'Descrita'}\\n(${t.damageCheck.photos?.length || 0} fotos)` : 'Sem avarias';
+    let attendanceText = 'Paciente: Compareceu';
+    if (t.patientAttendance && !t.patientAttendance.attended) attendanceText = `NÃO COMPARECEU:\\n${t.patientAttendance.description || 'Ausente no ponto'}`;
+    if (t.extraServices?.hasExtraService) attendanceText += `\\nEXTRA: ${t.extraServices.description || 'Sim'}`;
+    
+    const row = [t.departureDate || '', t.driverName || '', `${t.vehicleModel || ''}\\n${t.vehiclePlate || ''}`.trim(), saidaText, paradasText, attendanceText, retornoText, kmRodados, tanqueText, avariaText];
+    if (includePatient) row.push(`${t.patient || '-'}\\n${t.purpose || '-'}`);
+    row.push(t.notes || '');
+    return row;
+  });
+
+  autoTable(doc, {
+    startY: 38,
+    head: [headers],
+    body: tableBody,
+    theme: 'grid',
+    styles: { fontSize: 7.5, cellPadding: 1.8, textColor: [30, 41, 59], lineColor: [203, 213, 225], lineWidth: 0.1, valign: 'middle' },
+    headStyles: { fillColor: [30, 58, 138], textColor: [255, 255, 255], fontStyle: 'bold', halign: 'center' },
+    alternateRowStyles: { fillColor: [248, 250, 252] },
+    columnStyles: {
+      0: { cellWidth: 17, halign: 'center' }, 1: { cellWidth: 24 }, 2: { cellWidth: 26 }, 3: { cellWidth: 17, halign: 'center' },
+      4: { cellWidth: 46 }, 5: { cellWidth: 40 }, 6: { cellWidth: 17, halign: 'center' }, 7: { cellWidth: 13, halign: 'center', fontStyle: 'bold' },
+      8: { cellWidth: 15, halign: 'center' }, 9: { cellWidth: 28 },
+    },
+    margin: { left: 8, right: 8, bottom: 14 },
+    didDrawPage: (data) => {
+      const str = `Página ${data.pageNumber} - Diário de Bordo Saúde Barra Velha (${APP_VERSION})`;
+      doc.setFontSize(8);
+      doc.setTextColor(100, 116, 139);
+      doc.text(str, pageWidth / 2, pageHeight - 5, { align: 'center' });
+    },
+  });
+
+  // Anexo 1: Avarias
+  if (tripsWithDamage.length > 0) {
+    doc.addPage();
+    doc.setFillColor(185, 28, 28);
+    doc.rect(0, 0, pageWidth, 16, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(11);
+    doc.setFont('helvetica', 'bold');
+    doc.text('ANEXO 1 - REGISTRO FOTOGRÁFICO DE VISTORIA E AVARIAS', pageWidth / 2, 10, { align: 'center' });
+
+    let currentY = 24;
+    for (const trip of tripsWithDamage) {
+      const photos = trip.damageCheck?.photos || [];
+      const requiredHeight = photos.length > 0 ? 70 : 25;
+      if (currentY + requiredHeight > pageHeight - 15) { doc.addPage(); currentY = 20; }
+      
+      doc.setFillColor(254, 242, 242);
+      doc.setDrawColor(248, 113, 113);
+      doc.roundedRect(8, currentY, pageWidth - 16, requiredHeight, 2, 2, 'FD');
+      doc.setTextColor(153, 27, 27);
+      doc.setFontSize(9.5);
+      doc.setFont('helvetica', 'bold');
+      doc.text(`• Viagem em ${trip.departureDate} (${trip.departureTime || '--:--'}) — Veículo: ${trip.vehicleModel} (${trip.vehiclePlate}) — Motorista: ${trip.driverName}`, 12, currentY + 6);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(30, 41, 59);
+      doc.setFontSize(8.5);
+      doc.text(`Descrição da Avaria: ${trip.damageCheck?.description || 'Dano identificado pelo motorista'}`, 12, currentY + 11);
+      
+      if (photos.length > 0) {
+        let photoX = 12;
+        const photoY = currentY + 16;
+        for (let i = 0; i < Math.min(photos.length, 3); i++) {
+          if (photoX + 58 > pageWidth - 12) break;
+          try {
+            doc.addImage(photos[i], detectImageFormat(photos[i]), photoX, photoY, 58, 44);
+            doc.setDrawColor(185, 28, 28);
+            doc.rect(photoX, photoY, 58, 44, 'S');
+            doc.setFontSize(7);
+            doc.setTextColor(100, 116, 139);
+            doc.text(`Foto ${i + 1}`, photoX + 2, photoY + 47.5);
+          } catch {
+            doc.setFillColor(241, 245, 249);
+            doc.rect(photoX, photoY, 58, 44, 'F');
+          }
+          photoX += 64;
+        }
+        currentY += requiredHeight + 6;
+      } else {
+        currentY += requiredHeight + 4;
+      }
+    }
+  }
+
+  // Anexo 2: Não Comparecimento
+  if (tripsWithMissedPatient.length > 0) {
+    doc.addPage();
+    doc.setFillColor(202, 138, 4);
+    doc.rect(0, 0, pageWidth, 16, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(11);
+    doc.setFont('helvetica', 'bold');
+    doc.text('ANEXO 2 - COMPROVANTES DE NÃO COMPARECIMENTO DE PACIENTE', pageWidth / 2, 10, { align: 'center' });
+
+    let currentY = 24;
+    for (const trip of tripsWithMissedPatient) {
+      const photos = trip.patientAttendance?.photos || [];
+      const requiredHeight = 70;
+      if (currentY + requiredHeight > pageHeight - 15) { doc.addPage(); currentY = 20; }
+      
+      doc.setFillColor(254, 252, 232);
+      doc.setDrawColor(234, 179, 8);
+      doc.roundedRect(8, currentY, pageWidth - 16, requiredHeight, 2, 2, 'FD');
+      doc.setTextColor(133, 77, 14);
+      doc.setFontSize(9.5);
+      doc.setFont('helvetica', 'bold');
+      doc.text(`• Viagem em ${trip.departureDate} (${trip.departureTime || '--:--'}) — Motorista: ${trip.driverName}`, 12, currentY + 6);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(30, 41, 59);
+      doc.setFontSize(8.5);
+      doc.text(`Justificativa: ${trip.patientAttendance?.description || 'Paciente ausente'}`, 12, currentY + 11);
+      
+      let photoX = 12;
+      const photoY = currentY + 16;
+      for (let i = 0; i < Math.min(photos.length, 3); i++) {
+        if (photoX + 58 > pageWidth - 12) break;
+        try {
+          doc.addImage(photos[i], detectImageFormat(photos[i]), photoX, photoY, 58, 44);
+          doc.setDrawColor(202, 138, 4);
+          doc.rect(photoX, photoY, 58, 44, 'S');
+          doc.setFontSize(7);
+          doc.setTextColor(100, 116, 139);
+          doc.text(`Comprovante ${i + 1}`, photoX + 2, photoY + 47.5);
+        } catch {
+          doc.setFillColor(241, 245, 249);
+          doc.rect(photoX, photoY, 58, 44, 'F');
+        }
+        photoX += 64;
+      }
+      currentY += requiredHeight + 6;
+    }
+  }
+
+  return doc.output('blob');
+}
+
+async function generateOvertimePdf(records: OvertimeRecord[], periodLabel: string) {
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+
+  doc.setFillColor(30, 58, 138);
+  doc.rect(0, 0, pageWidth, 24, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(13);
+  doc.setFont('helvetica', 'bold');
+  doc.text('PREFEITURA MUNICIPAL DE BARRA VELHA - SC', 14, 8);
+  doc.setFontSize(9);
+  doc.setFont('helvetica', 'normal');
+  doc.text('SECRETARIA MUNICIPAL DE SAÚDE • TRANSPORTE SANITÁRIO', 14, 14);
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(253, 224, 71);
+  doc.text(`CONTROLE DE HORAS EXTRAS E BANCO DE HORAS — ${periodLabel.toUpperCase()}`, 14, 20);
+
+  let totalOvertimeHours = 0, totalNightHours = 0, totalBankCredits = 0, totalBankDebits = 0, totalKmDriven = 0;
+  for (const r of records) {
+    if (r.type === 'work') {
+      totalOvertimeHours += Number(r.overtimeHours) || 0;
+      totalNightHours += Number(r.nightHours) || 0;
+      totalBankCredits += Number(r.bankHours) || 0;
+      totalKmDriven += Number(r.kmDriven) || 0;
+    } else {
+      totalBankDebits += Number(r.hoursDebited) || 0;
+    }
+  }
+
+  const bankBalance = totalBankCredits - totalBankDebits;
+  doc.setFillColor(241, 245, 249);
+  doc.rect(14, 27, pageWidth - 28, 14, 'F');
+  doc.setDrawColor(203, 213, 225);
+  doc.rect(14, 27, pageWidth - 28, 14, 'S');
+  doc.setTextColor(30, 41, 59);
+  doc.setFontSize(9);
+  doc.setFont('helvetica', 'bold');
+  doc.text(`SALDO BANCO DE HORAS: ${bankBalance > 0 ? '+' : ''}${bankBalance.toFixed(1)}h`, 18, 35.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.text(`Créditos: +${totalBankCredits.toFixed(1)}h  |  Folgas: -${totalBankDebits.toFixed(1)}h  |  Extras: ${totalOvertimeHours.toFixed(1)}h  |  Noturnas: ${totalNightHours.toFixed(1)}h  |  KM: ${totalKmDriven} km`, 92, 35.5);
+
+  const sortedRecords = [...records].sort((a, b) => a.date.localeCompare(b.date));
+  const tableBody = sortedRecords.map(r => {
+    if (r.type === 'work') return [r.date, 'Trabalho', r.destination || '-', `${r.vehiclePlate || ''} (${r.vehicleModel || ''})`, r.startTime && r.endTime ? `${r.startTime} às ${r.endTime}` : (r.startTime || r.endTime || '-'), r.kmDriven ? `${r.kmDriven} km` : '-', r.nightHours ? `${r.nightHours}h` : '-', r.overtimeHours ? `+${r.overtimeHours}h` : '-', r.bankHours ? `+${r.bankHours}h` : '-', r.notes || '-'];
+    return [r.date, 'Folga', r.reason || 'Folga compensatória', '-', '-', '-', '-', '-', `-${r.hoursDebited || 0}h`, r.notes || '-'];
+  });
+
+  autoTable(doc, {
+    startY: 44,
+    head: [['Data', 'Tipo', 'Destino / Motivo', 'Veículo / Placa', 'Entrada / Saída', 'KM', 'H. Noturnas', 'H. Extras', 'Banco Horas', 'Observações']],
+    body: tableBody,
+    theme: 'grid',
+    styles: { fontSize: 8, cellPadding: 2, lineColor: [203, 213, 225], lineWidth: 0.1 },
+    headStyles: { fillColor: [30, 58, 138], textColor: [255, 255, 255], fontStyle: 'bold', halign: 'center' },
+    columnStyles: {
+      0: { halign: 'center', cellWidth: 22 }, 1: { halign: 'center', cellWidth: 28 }, 2: { cellWidth: 44 }, 3: { cellWidth: 36 },
+      4: { halign: 'center', cellWidth: 28 }, 5: { halign: 'center', cellWidth: 16 }, 6: { halign: 'center', cellWidth: 18 },
+      7: { halign: 'center', cellWidth: 18 }, 8: { halign: 'center', cellWidth: 22 }, 9: { cellWidth: 'auto' },
+    },
+    margin: { left: 14, right: 14 },
+    didDrawPage: (data) => {
+      doc.setFontSize(7.5);
+      doc.setTextColor(148, 163, 184);
+      doc.text(`Prefeitura Municipal de Barra Velha • Secretaria de Saúde • Página ${data.pageNumber}`, 14, pageHeight - 6);
+    },
+  });
+
+  const lastY = (doc as any).lastAutoTable?.finalY || 160;
+  let signatureY = lastY + 18;
+  if (signatureY + 25 > pageHeight) { doc.addPage(); signatureY = 30; }
+  doc.setDrawColor(100, 116, 139);
+  doc.setLineWidth(0.3);
+  doc.line(35, signatureY, 35 + 70, signatureY);
+  doc.line(pageWidth - 105, signatureY, pageWidth - 35, signatureY);
+  doc.setFontSize(8);
+  doc.setTextColor(51, 65, 85);
+  doc.setFont('helvetica', 'bold');
+  doc.text('Assinatura do Motorista / Servidor', 35 + 35, signatureY + 4, { align: 'center' });
+  doc.text('Coordenação do Transporte Sanitário', pageWidth - 105 + 35, signatureY + 4, { align: 'center' });
+
+  return doc.output('blob');
+}
+
+// Escuta mensagens do Main Thread
+self.onmessage = async (e) => {
+  const { type, data } = e.data;
+  try {
+    if (type === 'GENERATE_TRIPS_PDF') {
+      const blob = await generateTripsPdf(data.trips, data.monthLabel, data.includePatient);
+      self.postMessage({ type: 'PDF_READY', blob });
+    } else if (type === 'GENERATE_OVERTIME_PDF') {
+      const blob = await generateOvertimePdf(data.records, data.periodLabel);
+      self.postMessage({ type: 'PDF_READY', blob });
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Erro desconhecido';
+    self.postMessage({ type: 'PDF_ERROR', error: message });
+  }
+};

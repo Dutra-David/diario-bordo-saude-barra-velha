@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e3a8a"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+
+  <!-- Fundo com cantos arredondados (estilo ícone mobile/app) -->
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+
+  <!-- Luz de emergência (Giroflex vermelho/azul no teto) -->
+  <path d="M 170 148 Q 185 130 200 148 Z" fill="#ef4444"/>
+  <rect x="180" y="146" width="10" height="6" fill="#f87171"/>
+  <path d="M 205 148 Q 220 130 235 148 Z" fill="#3b82f6"/>
+
+  <!-- Carroceria da Ambulância com sombra -->
+  <g filter="url(#shadow)">
+    <!-- Corpo Principal Branco -->
+    <path d="M 80 200 
+             C 80 165 95 152 130 152 
+             L 310 152 
+             C 340 152 355 168 375 195 
+             L 420 252 
+             C 436 272 440 286 440 310 
+             L 440 345 
+             C 440 358 430 368 418 368 
+             L 375 368 
+             C 375 330 335 330 335 368 
+             L 175 368 
+             C 175 330 135 330 135 368 
+             L 92 368 
+             C 80 368 80 358 80 345 
+             Z" 
+          fill="#ffffff"/>
+
+    <!-- Para-brisa e Vidro lateral da cabine (Azul fumê) -->
+    <path d="M 330 172 
+             L 366 215 
+             C 374 225 378 238 380 250 
+             L 325 250 
+             L 325 172 
+             Z" 
+          fill="#38bdf8"/>
+
+    <!-- Vidro do compartimento traseiro de atendimento -->
+    <rect x="105" y="172" width="70" height="55" rx="10" fill="#bae6fd"/>
+    <rect x="190" y="172" width="70" height="55" rx="10" fill="#bae6fd"/>
+
+    <!-- Faixa decorativa lateral verde/vermelha saúde -->
+    <rect x="80" y="278" width="355" height="18" fill="#dc2626"/>
+
+    <!-- Cruz Vermelha de Ambulância em Destaque na lateral -->
+    <g transform="translate(200, 245)">
+      <!-- Círculo branco de contraste sob a cruz -->
+      <circle cx="28" cy="28" r="38" fill="#ffffff" stroke="#e2e8f0" stroke-width="3"/>
+      <!-- Cruz Vermelha Médica -->
+      <path d="M 21 0 L 35 0 L 35 21 L 56 21 L 56 35 L 35 35 L 35 56 L 21 56 L 21 35 L 0 35 L 0 21 L 21 21 Z" fill="#dc2626"/>
+    </g>
+
+    <!-- Farol dianteiro -->
+    <path d="M 425 290 L 440 295 L 440 320 L 425 320 Z" fill="#fef08a"/>
+
+    <!-- Para-choques -->
+    <rect x="74" y="340" width="16" height="24" rx="4" fill="#94a3b8"/>
+    <rect x="428" y="340" width="16" height="24" rx="4" fill="#94a3b8"/>
+  </g>
+
+  <!-- Rodas e Pneus -->
+  <!-- Roda Traseira -->
+  <circle cx="155" cy="368" r="38" fill="#1e293b"/>
+  <circle cx="155" cy="368" r="22" fill="#94a3b8"/>
+  <circle cx="155" cy="368" r="10" fill="#ffffff"/>
+
+  <!-- Roda Dianteira -->
+  <circle cx="355" cy="368" r="38" fill="#1e293b"/>
+  <circle cx="355" cy="368" r="22" fill="#94a3b8"/>
+  <circle cx="355" cy="368" r="10" fill="#ffffff"/>
+
+  <!-- Texto distintivo "SAÚDE" na soleira do ícone -->
+  <text x="256" y="458" font-family="system-ui, -apple-system, sans-serif" font-size="34" font-weight="900" fill="#f8fafc" letter-spacing="4" text-anchor="middle">BARRA VELHA</text>
+</svg>

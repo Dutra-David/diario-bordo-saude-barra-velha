@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Diário de Bordo - Saúde Barra Velha</title>
+    <meta name="description" content="Diário de bordo digital offline para transporte sanitário em Barra Velha (SC), com vistorias, controle de viagens, relatórios mensais em PDF/Excel e backup." />
+    <meta property="og:title" content="Diário de Bordo - Saúde Barra Velha" />
+    <meta property="og:description" content="Diário de bordo digital offline para transporte sanitário em Barra Velha (SC), com vistorias, controle de viagens, relatórios mensais em PDF/Excel e backup." />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#1e3a8a" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Diário Saúde" />
+
+    <!-- Performance: Preload critical resources -->
+    <link rel="preload" as="style" href="/src/index.css" />
+    <link rel="preload" as="script" href="/src/main.tsx" />
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
+    <link rel="dns-prefetch" href="https://cdnjs.cloudflare.com" />
+
+    <!-- PWA: Shortcuts para ações rápidas -->
+    <meta name="shortcut-icon" content="/icon-192.png" />
+  </head>
+  <body class="bg-slate-100 text-slate-900 select-none antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
