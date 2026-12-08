@@ -123,9 +123,6 @@ export const TripsList: React.FC<TripsListProps> = ({
           )}
         </div>
 
-        {/* Alertas de Manutenção da Frota */}
-        <FleetMaintenanceAlerts vehicles={vehicles} trips={trips} />
-
         {/* Lista de Viagens */}
         {filteredTrips.length === 0 ? (
           <div className="bg-white rounded-2xl p-8 text-center border border-slate-200 space-y-3">
