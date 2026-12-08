@@ -18,7 +18,6 @@ import {
 } from 'lucide-react';
 import type { Trip, Vehicle, AppSettings } from '../types';
 import { APP_VERSION, APP_VERSION_DATE } from '../types';
-import { FleetMaintenanceAlerts } from './FleetMaintenanceAlerts';
 import { MonthlyClosingBanner } from './MonthlyClosingBanner';
 
 interface TripsListProps {

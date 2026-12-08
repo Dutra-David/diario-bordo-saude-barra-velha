@@ -7,6 +7,29 @@ function formatKm(km: number | null | undefined | string): string {
   return Number(km).toLocaleString('pt-BR') + ' km';
 }
 
+/**
+ * Converte data em string ('DD/MM/YYYY' ou 'YYYY-MM-DD') para timestamp milissegundos
+ * Garantindo ordenação cronológica rigorosa do dia 01 até o último dia do mês.
+ */
+export function parseDateString(dateStr: string): number {
+  if (!dateStr) return 0;
+  let parts = dateStr.split('/');
+  if (parts.length === 3) {
+    const d = Number(parts[0]) || 1;
+    const m = Number(parts[1]) || 1;
+    const y = Number(parts[2]) || 2026;
+    return new Date(y, m - 1, d).getTime();
+  }
+  parts = dateStr.split('-');
+  if (parts.length === 3) {
+    const y = Number(parts[0]) || 2026;
+    const m = Number(parts[1]) || 1;
+    const d = Number(parts[2]) || 1;
+    return new Date(y, m - 1, d).getTime();
+  }
+  return 0;
+}
+
 function normalizeTrip(t: Trip) {
   return {
     departureDate: t.departureDate || '01/01/1900',
@@ -36,8 +59,10 @@ export function generateExcelBlob(
   includePatient: boolean
 ): Blob {
   const sortedTrips = [...trips].sort((a, b) => {
-    if (a.departureDate !== b.departureDate) {
-      return a.departureDate.localeCompare(b.departureDate);
+    const timeA = parseDateString(a.departureDate);
+    const timeB = parseDateString(b.departureDate);
+    if (timeA !== timeB) {
+      return timeA - timeB; // Do dia 01 ao último dia do mês
     }
     return (a.departureTime || '').localeCompare(b.departureTime || '');
   });
@@ -146,10 +171,12 @@ export async function generateTextBlob(
   includePatient: boolean
 ): Promise<Blob> {
   const sortedTrips = [...trips].sort((a, b) => {
-    if (a.departureDate !== b.departureDate) {
-      return a.departureDate.localeCompare(b.departureDate);
+    const timeA = parseDateString(a.departureDate);
+    const timeB = parseDateString(b.departureDate);
+    if (timeA !== timeB) {
+      return timeA - timeB; // Do dia 01 ao último dia do mês
     }
-    return (a.departureTime || '').localeCompare(a.departureTime || '');
+    return (a.departureTime || '').localeCompare(b.departureTime || '');
   });
 
   const totalKm = sortedTrips.reduce((acc, t) => {
@@ -160,7 +187,6 @@ export async function generateTextBlob(
   const now = new Date();
   const emissionDateStr = `${now.toLocaleDateString('pt-BR')} às ${now.toLocaleTimeString('pt-BR')}`;
 
-  // Inicia com BOM UTF-8 (\uFEFF) para garantir que Android/iOS/Windows abram em Português sem caracteres estranhos
   let c = '\uFEFF';
   c += '========================================================\n';
   c += '          DIÁRIO DE BORDO - TRANSPORTE SANITÁRIO        \n';
@@ -221,7 +247,7 @@ export async function generateTextBlob(
 
     if (includePatient && (tNorm.patient || tNorm.purpose)) {
       c += `\n🔐 Dados do Paciente (LGPD):\n`;
-      c += `   • Paciente:   ${tNorm.patient || 'Não informado'}\n`;
+      c += `   • Paciente:   ${tNorm.patient || 'Not informed'}\n`;
       c += `   • Finalidade: ${tNorm.purpose || 'Não informada'}\n`;
     }
 
@@ -259,17 +285,19 @@ export async function generateOvertimePdfBlob(
   const now = new Date();
   const emissionDateStr = `${now.toLocaleDateString('pt-BR')} às ${now.toLocaleTimeString('pt-BR')}`;
 
+  const sortedRecords = [...records].sort((a, b) => parseDateString(a.date) - parseDateString(b.date));
+
   let c = '\uFEFF';
   c += '========================================================\n';
   c += '          CONTROLE DE HORAS EXTRAS / BANCO DE HORAS     \n';
   c += '          Prefeitura Municipal de Barra Velha - SC      \n';
   c += '========================================================\n\n';
   c += `📅 Período:              ${periodLabel.toUpperCase()}\n`;
-  c += `📋 Total de Registros:    ${records.length}\n`;
+  c += `📋 Total de Registros:    ${sortedRecords.length}\n`;
   c += `⏰ Emissão do Documento:  ${emissionDateStr}\n\n`;
   c += `--------------------------------------------------------\n\n`;
 
-  records.forEach((r, idx) => {
+  sortedRecords.forEach((r, idx) => {
     c += `[ REGISTRO Nº ${idx + 1} ] • Data: ${r.date} • Tipo: ${r.type === 'work' ? 'Trabalho / Viagem' : 'Folga'}\n`;
     c += `--------------------------------------------------------\n`;
     if (r.type === 'work') {

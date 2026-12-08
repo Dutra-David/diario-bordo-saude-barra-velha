@@ -206,7 +206,6 @@ function AppContent() {
         {activeTab === 'trips' && (
           <TripsList
             trips={trips}
-            vehicles={vehicles}
             settings={settings}
             onRefreshData={loadAllData}
             onClearMonthTrips={handleClearMonthTrips}
